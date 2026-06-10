@@ -1,0 +1,25 @@
+# Secrets -- never commit the RAWG key
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Caches -- RAWG corpus text is never committed (see design Sec. 3.4); eval/data
+# caches stay local. Exact paths finalized in the build plan.
+data/cache/
+.cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS
+.DS_Store
+Thumbs.db
