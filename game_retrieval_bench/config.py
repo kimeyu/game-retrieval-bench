@@ -57,7 +57,7 @@ def era_for_year(year: int | None) -> str | None:
     return None
 
 
-def era_date_range(label: str, lo: int | None, hi: int | None) -> str:
+def era_date_range(lo: int | None, hi: int | None) -> str:
     start_year = lo if lo is not None else 1900
     end_year = hi if hi is not None else date.today().year
     return f"{start_year:04d}-01-01,{end_year:04d}-12-31"

@@ -31,9 +31,9 @@ def test_released_year_parses_iso_date_or_none():
 
 
 def test_era_date_range_uses_fixed_ends_for_open_buckets():
-    assert era_date_range("pre-2000", None, 1999) == "1900-01-01,1999-12-31"
-    assert era_date_range("2000-2004", 2000, 2004) == "2000-01-01,2004-12-31"
-    start, end = era_date_range("2020+", 2020, None).split(",")
+    assert era_date_range(None, 1999) == "1900-01-01,1999-12-31"
+    assert era_date_range(2000, 2004) == "2000-01-01,2004-12-31"
+    start, end = era_date_range(2020, None).split(",")
     assert start == "2020-01-01"
     assert end >= "2026-01-01"  # open end uses today; never before 2026
 
