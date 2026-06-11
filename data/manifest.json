@@ -1,0 +1,99 @@
+{
+  "corpus_size": 2352,
+  "environment": {
+    "cpu_core_count": 16,
+    "cpu_model": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "library_versions": {
+      "httpx": "0.28.1",
+      "langdetect": "1.0.9",
+      "python-dotenv": "1.2.2"
+    },
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python_version": "3.14.3"
+  },
+  "excluded_counts_by_reason": {
+    "empty_description": 177,
+    "low_ratings": 2641,
+    "non_english": 3,
+    "too_short": 15
+  },
+  "fetched_at": "2026-06-11T02:29:35.423693+00:00",
+  "quality_floors": {
+    "language": "en",
+    "min_description_words": 20,
+    "min_language_confidence": 0.9,
+    "min_ratings_count": 5
+  },
+  "rawg_candidates_fetched": 2614,
+  "realized_distribution": {
+    "2000-2004": {
+      "available": 338,
+      "realized": 338,
+      "target": 500
+    },
+    "2005-2009": {
+      "available": 364,
+      "realized": 364,
+      "target": 500
+    },
+    "2010-2014": {
+      "available": 417,
+      "realized": 417,
+      "target": 500
+    },
+    "2015-2019": {
+      "available": 464,
+      "realized": 464,
+      "target": 500
+    },
+    "2020+": {
+      "available": 431,
+      "realized": 431,
+      "target": 500
+    },
+    "pre-2000": {
+      "available": 338,
+      "realized": 338,
+      "target": 500
+    }
+  },
+  "seed": 0,
+  "strata_config": {
+    "candidate_buffer": 1.5,
+    "era_buckets": [
+      [
+        "pre-2000",
+        null,
+        1999
+      ],
+      [
+        "2000-2004",
+        2000,
+        2004
+      ],
+      [
+        "2005-2009",
+        2005,
+        2009
+      ],
+      [
+        "2010-2014",
+        2010,
+        2014
+      ],
+      [
+        "2015-2019",
+        2015,
+        2019
+      ],
+      [
+        "2020+",
+        2020,
+        null
+      ]
+    ],
+    "max_result_window": 10000,
+    "max_tries_per_band": 6,
+    "per_stratum_quota": 500
+  }
+}
