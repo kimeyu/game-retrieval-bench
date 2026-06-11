@@ -15,6 +15,7 @@ dependencies = [
     "bm25s>=0.3",
     "sentence-transformers>=3.0",
     "numpy>=1.26",
+    "ir-datasets>=0.5",
 ]
 
 [project.optional-dependencies]
@@ -32,4 +33,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not slow'"
+markers = ["slow: downloads data or loads real models; deselected by default (run with -m slow)"]
