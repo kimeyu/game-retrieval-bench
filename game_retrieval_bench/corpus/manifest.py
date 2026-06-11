@@ -47,7 +47,9 @@ def build_manifest(
         "strata_config": {
             "era_buckets": [list(bucket) for bucket in ERA_BUCKETS],
             "per_stratum_quota": config.per_stratum_quota,
-            "max_pages_per_era": config.max_pages_per_era,
+            "candidate_buffer": config.candidate_buffer,
+            "max_tries_per_band": config.max_tries_per_band,
+            "max_result_window": config.max_result_window,
         },
         "quality_floors": asdict(floors),
         "realized_distribution": {

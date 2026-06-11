@@ -33,10 +33,11 @@ class QualityFloors:
 
 @dataclass(frozen=True)
 class StrataConfig:
-    per_stratum_quota: int = 500
+    per_stratum_quota: int = 500  # per-era sample size; ~3,000-game corpus target (Sec. 9.1)
     seed: int = 0
-    max_pages_per_era: int = 25
     candidate_buffer: float = 1.5  # gather quota * buffer candidates before sampling
+    max_tries_per_band: int = 6  # popularity-band retries before leaving a band empty
+    max_result_window: int = 10000  # RAWG caps deep pagination; only the top slice is reachable
 
 
 def released_year(released: str | None) -> int | None:

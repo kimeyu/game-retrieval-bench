@@ -68,3 +68,149 @@ def test_get_game_uses_cache_when_present():
     second = client.get_game(42)
     assert first == second == {"id": 42, "name": "Z"}
     assert calls["n"] == 1  # second call served from cache
+
+
+def test_count_games_reads_the_count_field():
+    pages = [{"count": 1234, "results": [{"id": 1}], "next": "p2"}]
+    client = RawgClient(api_key="k", getter=FakeGetter(pages, details={}))
+    assert client.count_games(dates="d") == 1234
+
+
+def test_get_list_page_returns_results_for_the_requested_page():
+    pages = [
+        {"count": 80, "results": [{"id": 1}, {"id": 2}], "next": "p2"},
+        {"count": 80, "results": [{"id": 3}], "next": None},
+    ]
+    client = RawgClient(api_key="k", getter=FakeGetter(pages, details={}))
+    assert [g["id"] for g in client.get_list_page(dates="d", page=2)] == [3]
+
+
+def test_list_page_is_cached_and_not_refetched():
+    pages = [{"count": 5, "results": [{"id": 1}], "next": None}]
+    getter = FakeGetter(pages, details={})
+    client = RawgClient(api_key="k", getter=getter)
+    client.count_games(dates="d")           # fetches page 1
+    client.get_list_page(dates="d", page=1)  # should reuse the cached page 1
+    list_calls = [c for c in getter.calls if c[0].endswith("/games")]
+    assert len(list_calls) == 1
+
+
+def test_get_list_page_tolerates_404_for_pages_past_the_cap():
+    import httpx
+
+    def raising_getter(url, params):
+        request = httpx.Request("GET", url)
+        response = httpx.Response(404, request=request)
+        raise httpx.HTTPStatusError("404", request=request, response=response)
+
+    client = RawgClient(api_key="k", getter=raising_getter)
+    assert client.get_list_page(dates="d", page=999) == []
+
+
+def test_get_list_page_reraises_unexpected_4xx():
+    # 4xx other than 404 (e.g. 403 auth) is a real error that retry/skip won't fix.
+    import httpx
+
+    def raising_getter(url, params):
+        request = httpx.Request("GET", url)
+        response = httpx.Response(403, request=request)
+        raise httpx.HTTPStatusError("403", request=request, response=response)
+
+    client = RawgClient(api_key="k", getter=raising_getter)
+    with pytest.raises(httpx.HTTPStatusError):
+        client.get_list_page(dates="d", page=2)
+
+
+def _status_error(url, status):
+    import httpx
+
+    request = httpx.Request("GET", url)
+    response = httpx.Response(status, request=request)
+    return httpx.HTTPStatusError(str(status), request=request, response=response)
+
+
+def test_with_retry_retries_5xx_then_succeeds():
+    from game_retrieval_bench.rawg.client import with_retry
+
+    calls = {"n": 0}
+
+    def flaky(url, params):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise _status_error(url, 502)
+        return {"ok": True}
+
+    getter = with_retry(flaky, max_retries=4, backoff_base=0, sleep=lambda _s: None)
+    assert getter("u", {}) == {"ok": True}
+    assert calls["n"] == 3  # failed twice (502), succeeded on the third try
+
+
+def test_with_retry_gives_up_after_max_retries():
+    import httpx
+
+    from game_retrieval_bench.rawg.client import with_retry
+
+    def always_502(url, params):
+        raise _status_error(url, 502)
+
+    getter = with_retry(always_502, max_retries=3, backoff_base=0, sleep=lambda _s: None)
+    with pytest.raises(httpx.HTTPStatusError):
+        getter("u", {})
+
+
+def test_with_retry_does_not_retry_4xx():
+    import httpx
+
+    from game_retrieval_bench.rawg.client import with_retry
+
+    calls = {"n": 0}
+
+    def not_found(url, params):
+        calls["n"] += 1
+        raise _status_error(url, 404)
+
+    getter = with_retry(not_found, max_retries=4, backoff_base=0, sleep=lambda _s: None)
+    with pytest.raises(httpx.HTTPStatusError):
+        getter("u", {})
+    assert calls["n"] == 1  # 4xx is not retried
+
+
+def test_with_retry_announces_each_retry():
+    from game_retrieval_bench.rawg.client import with_retry
+
+    msgs = []
+    calls = {"n": 0}
+
+    def flaky(url, params):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise _status_error(url, 502)
+        return {"ok": True}
+
+    getter = with_retry(
+        flaky, max_retries=4, backoff_base=0, sleep=lambda _s: None, on_retry=msgs.append
+    )
+    getter("u", {})
+    assert len(msgs) == 2                   # one message per retry (two failures)
+    assert all("HTTP 502" in m for m in msgs)
+
+
+def test_get_list_page_skips_persistent_5xx():
+    def always_502(url, params):
+        raise _status_error(url, 502)
+
+    client = RawgClient(api_key="k", getter=always_502)
+    assert client.get_list_page(dates="d", page=147) == []
+
+
+def test_get_list_page_caches_skipped_page_to_avoid_refetch():
+    calls = {"n": 0}
+
+    def flaky(url, params):
+        calls["n"] += 1
+        raise _status_error(url, 502)
+
+    client = RawgClient(api_key="k", getter=flaky)
+    client.get_list_page(dates="d", page=5)
+    client.get_list_page(dates="d", page=5)
+    assert calls["n"] == 1  # second draw to the same page served from cached-empty
