@@ -13,6 +13,8 @@ dependencies = [
     "python-dotenv>=1.0",
     "langdetect>=1.0.9",
     "bm25s>=0.3",
+    "sentence-transformers>=3.0",
+    "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
