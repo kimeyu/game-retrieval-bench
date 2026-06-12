@@ -10,24 +10,29 @@ EMBEDDING MODELS (dense retrieval over SciFact: 5183 docs / 300 queries)
   google/embeddinggemma-300m               n/a               gated on HF (401; needs license + HF_TOKEN)
 
 RERANKING (cross-encoder over a BM25 + bge-small RRF shortlist, k=50)
-  fused (no rerank)                        0.7138
-  cross-encoder/ms-marco-MiniLM-L-6-v2     0.6907     663s    reranking HURTS here -- see findings
-  cross-encoder/ms-marco-MiniLM-L-12-v2    did not finish on CPU (runner OOM)
-  BAAI/bge-reranker-base                   not run (CPU-impractical at this scale)
+  model                                    nDCG@10   recall@10   rerank_time
+  fused (no rerank)                        0.7138    0.8412      --
+  cross-encoder/ms-marco-MiniLM-L-6-v2     0.6907    0.8189      651s     reranking HURTS (see findings)
+  cross-encoder/ms-marco-MiniLM-L-12-v2    0.6954    0.8162      1316s    also hurts; ~2x cost, +0.005
+  BAAI/bge-reranker-base                   0.7235    0.8578      4184s    HELPS slightly; ~6x the cost
 
 FINDINGS
 - bge-small is the quality/cost sweet spot: bge-base is ~0.025 nDCG@10 higher but ~3x slower to
   embed. Validates the design's default embedding pick (Sec 5.1).
 - Ordering on SciFact: dense bge-small (0.7215) > fused hybrid (0.7138) > BM25 (0.6617). The strong
   domain-general dense embedder already beats BM25, and RRF with the weaker BM25 slightly dilutes it.
-- Reranking HURTS on SciFact: an MS-MARCO-trained cross-encoder (web passages) reranking scientific
-  claims drops nDCG@10 from 0.7138 (fused) to 0.6907 -- a domain mismatch degrading an already-strong
-  ranking. An honest "underperforms its reputation" result (design Sec 2 / Sec 9.5). The reranker's
-  value is expected to show on the in-domain custom game corpus (Phase 3), not here.
-- Cost axis: heavy cross-encoders are impractical on CPU at this scale. ms-marco-MiniLM-L-6-v2 took
-  663s to rerank 15k query-doc pairs; the larger L-12-v2 and bge-reranker-base did not complete. That
-  CPU cost is itself a quality-vs-cost data point.
+- Reranking on SciFact is reranker-dependent: the cheap MS-MARCO cross-encoders (web-passage trained)
+  HURT -- L-6 0.6907, L-12 0.6954, both below fused-no-rerank (0.7138) -- a domain mismatch degrading
+  an already-strong dense ranking. The stronger, general-purpose bge-reranker-base RECOVERS and
+  marginally helps: 0.7235, edging fused (0.7138) and dense-alone (0.7215). So the popular cheap
+  reranker is actively harmful here while only an expensive strong one barely wins -- an honest,
+  nuanced "it depends" (design Sec 2 / Sec 9.5). The cleaner test of the reranker's worth is the
+  in-domain custom game corpus (Phase 3).
+- Cost axis (measured): reranking the same 15k query-doc pairs on CPU took 651s (ms-marco-L-6), 1316s
+  (L-12), and 4184s (bge-reranker-base) -- a ~6.4x spread. bge-reranker-base's +0.01 nDCG over fused
+  costs ~6.4x the cheap reranker's time: a vivid quality-vs-cost point for the Pareto story.
 
-Note: numbers captured from a bake-off run that crashed (out of memory) during the L-12-v2 reranker;
-embedding rows and the L-6 reranker completed and are valid. recall@10 was not captured per-model in
-that run; nDCG@10 (the headline) and timings are shown.
+Provenance: all cells measured. Embedding rows are from the first bake-off run (per-model recall@10 was
+not printed there). The reranker rows come from memory-safe runs that capture recall@10;
+bge-reranker-base completed on a dedicated single-model run (earlier combined runs hit OOM, then a
+restart, then a sleep before this one finished on a plugged-in machine). All numbers are valid.
