@@ -1,0 +1,5 @@
+[
+  {"query_id": "example-exact-1", "bucket": "exact_term", "text": "REPLACE ME -- a specific title / studio / mechanic, e.g. an obscure pre-2000 game name", "relevant_set_shape": "single_target"},
+  {"query_id": "example-paraphrase-1", "bucket": "paraphrase", "text": "REPLACE ME -- reworded intent with no shared rare terms", "relevant_set_shape": "multi_graded"},
+  {"query_id": "example-conceptual-1", "bucket": "conceptual", "text": "REPLACE ME -- e.g. cozy farming sim with relationship mechanics", "relevant_set_shape": "multi_graded"}
+]
