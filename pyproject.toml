@@ -16,6 +16,7 @@ dependencies = [
     "sentence-transformers>=3.0",
     "numpy>=1.26",
     "ir-datasets>=0.5",
+    "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
