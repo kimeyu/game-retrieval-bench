@@ -1,6 +1,8 @@
 """Orchestration CLIs for the story track (heavy: these load the real models).
 
 Workflow:
+  0. python -m game_retrieval_bench.bench.browse --html  -> data/cache/corpus_browser.html
+                                                            (browse the corpus while authoring)
   1. Author queries into data/queries.json (intent-first; see docs/plan/grading-methodology.md).
   2. python -m game_retrieval_bench.bench.run pool      -> data/pools.json
   3. python -m game_retrieval_bench.bench.judging       -> data/qrels.json   (blind judging, HUMAN)
