@@ -1,0 +1,10 @@
+# Keep the GitHub language bar focused on the Python implementation.
+# Data, docs, and binary artifacts are not the "language" of the project, so they
+# are excluded from Linguist's language stats (verify on GitHub after pushing; it
+# can take a refresh to update).
+data/**        linguist-generated
+docs/**        linguist-documentation
+*.md           linguist-documentation
+*.json         linguist-generated
+*.txt          linguist-generated
+*.png          binary

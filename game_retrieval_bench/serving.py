@@ -1,0 +1,161 @@
+"""Serving-facing facade over the retrieval pipeline (interface contract Sec 1/3/5).
+
+This module is the single home for the contract types so the serving project's stub and
+the real pipeline import the SAME definitions and cannot drift. Importing the types is
+cheap -- the heavy deps (models, corpus loader) are imported lazily inside build_pipeline
+/ load_pipeline, so `from game_retrieval_bench.serving import SearchResponse` does not
+drag in torch or bm25s.
+
+Status: stub-with-working-types. The adapter logic (strategy dispatch, ScoredDoc ->
+SearchResult mapping, title join, pre_rerank population) is real and tested with fakes.
+Per-stage timings are a coarse interim measurement -- see the TODO in _Pipeline.search and
+interface-contract.md Appendix A task 2.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from time import perf_counter
+from typing import Protocol, runtime_checkable
+
+# Public strategy enum (contract Sec 5). The benchmark's offline eval names the last two
+# "fused"/"reranked"; the adapter maps the public names to those internal keys.
+STRATEGIES: tuple[str, ...] = ("bm25", "dense", "hybrid", "hybrid_rerank")
+_INTERNAL: dict[str, str] = {
+    "bm25": "bm25",
+    "dense": "dense",
+    "hybrid": "fused",
+    "hybrid_rerank": "reranked",
+}
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    game_id: str  # stable corpus ID; joins back to corpus + qrels
+    score: float  # strategy-specific, higher = better; NOT comparable across strategies
+    rank: int  # 1-based final rank within this response
+    title: str  # human-readable, for logging/debugging
+
+
+@dataclass(frozen=True)
+class SearchResponse:
+    results: list[SearchResult]
+    strategy_used: str
+    stage_timings_ms: dict[str, float] = field(default_factory=dict)
+    degraded: bool = False
+    pre_rerank_results: list[SearchResult] | None = None
+
+
+@runtime_checkable
+class RetrievalPipeline(Protocol):
+    def search(self, query: str, strategy: str, k: int) -> SearchResponse: ...
+
+
+class _Pipeline:
+    """Concrete RetrievalPipeline: dispatches the public strategy to the matching
+    benchmark retriever and wraps its ScoredDocs into the contract response."""
+
+    def __init__(self, strategies: dict, titles: dict[str, str]) -> None:
+        self._strategies = strategies  # internal-name -> retriever (has .search(q, k))
+        self._titles = titles
+
+    def _to_results(self, scored) -> list[SearchResult]:
+        return [
+            SearchResult(
+                game_id=doc.doc_id,
+                score=float(doc.score),
+                rank=rank,
+                title=self._titles.get(doc.doc_id, ""),
+            )
+            for rank, doc in enumerate(scored, start=1)
+        ]
+
+    def search(self, query: str, strategy: str, k: int) -> SearchResponse:
+        if strategy not in STRATEGIES:
+            raise ValueError(f"unknown strategy {strategy!r}; expected one of {STRATEGIES}")
+        if k < 1:
+            raise ValueError(f"k must be >= 1, got {k}")
+        retriever = self._strategies[_INTERNAL[strategy]]
+
+        start = perf_counter()
+        scored = retriever.search(query, k)
+        total_ms = (perf_counter() - start) * 1000.0
+        results = self._to_results(scored)
+
+        pre_rerank: list[SearchResult] | None = None
+        if strategy == "hybrid_rerank":
+            # The fused shortlist is the pre-rerank ranking (contract Sec 7). Recomputed
+            # here via the no-rerank pipeline; this becomes free once TwoStagePipeline
+            # exposes its internal shortlist (Appendix A task 2).
+            pre_rerank = self._to_results(self._strategies["fused"].search(query, k))
+
+        # TODO(stage-timings): replace this single coarse measurement with per-stage
+        # instrumentation emitting the contract Sec 6 key schema (search_timed()).
+        timings = {"search": round(total_ms, 3)}
+        return SearchResponse(
+            results=results,
+            strategy_used=strategy,
+            stage_timings_ms=timings,
+            degraded=False,
+            pre_rerank_results=pre_rerank,
+        )
+
+
+def build_pipeline(
+    corpus: dict[str, str],
+    titles: dict[str, str],
+    *,
+    embedding_model: str | None = None,
+    reranker_model: str | None = None,
+    shortlist_k: int = 50,
+) -> RetrievalPipeline:
+    """Build a ready-to-serve pipeline over an arbitrary corpus (loads real models).
+
+    Corpus-agnostic so either corpus profile (SciFact / RAWG, contract Sec 0) can be
+    served through the same path; titles maps doc_id -> human-readable title.
+    """
+    from game_retrieval_bench.bench.strategies import (
+        DEFAULT_EMBEDDING,
+        DEFAULT_RERANKER,
+        build_strategies,
+    )
+
+    strategies = build_strategies(
+        corpus,
+        embedding_model=embedding_model or DEFAULT_EMBEDDING,
+        reranker_model=reranker_model or DEFAULT_RERANKER,
+        shortlist_k=shortlist_k,
+    )
+    return _Pipeline(strategies, dict(titles))
+
+
+def load_pipeline(
+    corpus_path: str | Path | None = None,
+    *,
+    device: str = "cpu",
+    embedding_model: str | None = None,
+    reranker_model: str | None = None,
+    shortlist_k: int = 50,
+) -> RetrievalPipeline:
+    """Load the pinned RAWG game corpus and build the pipeline in process (contract Sec 4).
+
+    Expensive: embeds the whole corpus once. CPU-only -- fails loud on a non-CPU device.
+    For the SciFact profile, call build_pipeline with SciFact docs/titles instead.
+    """
+    if device != "cpu":
+        raise ValueError(f"pipeline is CPU-only; device={device!r} not supported")
+
+    from game_retrieval_bench.bench.corpus import load_game_records, render_corpus
+    from game_retrieval_bench.config import CORPUS_CACHE_PATH
+
+    records = load_game_records(corpus_path or CORPUS_CACHE_PATH)
+    corpus = render_corpus(records)
+    titles = {doc_id: rec.title for doc_id, rec in records.items()}
+    return build_pipeline(
+        corpus,
+        titles,
+        embedding_model=embedding_model,
+        reranker_model=reranker_model,
+        shortlist_k=shortlist_k,
+    )

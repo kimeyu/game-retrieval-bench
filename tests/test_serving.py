@@ -1,0 +1,99 @@
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from game_retrieval_bench.retrieval.types import ScoredDoc
+from game_retrieval_bench.serving import (
+    STRATEGIES,
+    RetrievalPipeline,
+    SearchResponse,
+    SearchResult,
+    _Pipeline,
+)
+
+
+class FakeRetriever:
+    """Duck-typed stand-in: .search(query, k) -> list[ScoredDoc]. No models."""
+
+    def __init__(self, docs: list[ScoredDoc]) -> None:
+        self.docs = docs
+        self.calls: list[tuple[str, int]] = []
+
+    def search(self, query: str, k: int) -> list[ScoredDoc]:
+        self.calls.append((query, k))
+        return self.docs[:k]
+
+
+def _pipeline() -> _Pipeline:
+    docs = [ScoredDoc("1", 9.0), ScoredDoc("2", 8.0), ScoredDoc("3", 7.0)]
+    names = ("bm25", "dense", "fused", "reranked")
+    strategies = {name: FakeRetriever(list(docs)) for name in names}
+    titles = {"1": "Alpha", "2": "Beta", "3": "Gamma"}
+    return _Pipeline(strategies, titles)
+
+
+def test_pipeline_satisfies_protocol():
+    assert isinstance(_pipeline(), RetrievalPipeline)
+
+
+def test_search_wraps_results_with_rank_and_title():
+    resp = _pipeline().search("q", "bm25", 2)
+    assert isinstance(resp, SearchResponse)
+    assert [(r.game_id, r.rank, r.title, r.score) for r in resp.results] == [
+        ("1", 1, "Alpha", 9.0),
+        ("2", 2, "Beta", 8.0),
+    ]
+    assert resp.strategy_used == "bm25"
+    assert resp.degraded is False
+    assert resp.pre_rerank_results is None
+    assert resp.stage_timings_ms  # non-empty (coarse interim timing)
+
+
+def test_hybrid_maps_to_internal_fused():
+    pipe = _pipeline()
+    resp = pipe.search("q", "hybrid", 3)
+    assert resp.strategy_used == "hybrid"
+    assert [r.game_id for r in resp.results] == ["1", "2", "3"]
+    # dispatched to the internal "fused" retriever, not a "hybrid" key
+    assert pipe._strategies["fused"].calls == [("q", 3)]
+    assert pipe._strategies["bm25"].calls == []
+
+
+def test_hybrid_rerank_populates_pre_rerank_from_fused():
+    pipe = _pipeline()
+    resp = pipe.search("q", "hybrid_rerank", 3)
+    assert resp.pre_rerank_results is not None
+    assert [r.game_id for r in resp.pre_rerank_results] == ["1", "2", "3"]
+    # reranked path runs, and the fused shortlist is fetched for pre_rerank
+    assert pipe._strategies["reranked"].calls == [("q", 3)]
+    assert pipe._strategies["fused"].calls == [("q", 3)]
+
+
+def test_unknown_public_strategy_raises():
+    # an internal alias is NOT a valid public strategy
+    with pytest.raises(ValueError, match="unknown strategy"):
+        _pipeline().search("q", "fused", 3)
+
+
+def test_k_below_one_raises():
+    with pytest.raises(ValueError, match="k must be"):
+        _pipeline().search("q", "bm25", 0)
+
+
+def test_missing_title_falls_back_to_empty_string():
+    pipe = _Pipeline(
+        {"bm25": FakeRetriever([ScoredDoc("999", 1.0)])},
+        titles={},
+    )
+    resp = pipe.search("q", "bm25", 1)
+    assert resp.results[0].title == ""
+
+
+def test_public_enum_is_the_documented_four():
+    assert STRATEGIES == ("bm25", "dense", "hybrid", "hybrid_rerank")
+
+
+def test_search_result_and_response_are_frozen():
+    r = SearchResult("1", 1.0, 1, "Alpha")
+    with pytest.raises(FrozenInstanceError):
+        r.score = 2.0  # type: ignore[misc]
