@@ -32,10 +32,23 @@ class SentenceTransformerEmbedder:
 class DenseRetriever:
     """Brute-force cosine retrieval: embed the corpus once, score queries by dot product."""
 
-    def __init__(self, corpus: dict[str, str], embedder) -> None:
+    def __init__(
+        self,
+        corpus: dict[str, str],
+        embedder,
+        *,
+        precomputed: tuple[np.ndarray, list[str]] | None = None,
+    ) -> None:
         self.doc_ids = list(corpus.keys())
-        self._embedder = embedder
-        if self.doc_ids:
+        self._embedder = embedder  # still needed to encode QUERIES at search time
+        if precomputed is not None:
+            # Skip the expensive corpus encode: reuse a saved matrix. Row order must align
+            # with the corpus key order -- fail loud rather than serve misaligned vectors.
+            matrix, doc_ids = precomputed
+            if list(doc_ids) != self.doc_ids:
+                raise ValueError("precomputed dense matrix doc_ids do not match corpus order")
+            self._matrix = _l2_normalize(np.asarray(matrix, dtype=np.float32))
+        elif self.doc_ids:
             matrix = np.asarray(
                 embedder.encode([corpus[d] for d in self.doc_ids]), dtype=np.float32
             )

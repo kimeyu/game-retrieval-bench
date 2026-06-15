@@ -14,6 +14,8 @@ interface-contract.md Appendix A task 2.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import perf_counter
@@ -102,6 +104,34 @@ class _Pipeline:
         )
 
 
+def dense_corpus_hash(doc_ids: list[str]) -> str:
+    """Stable hash of the corpus identity (ordered doc_ids) -- binds a saved dense matrix
+    to the exact corpus it was built for. Shared by the generator script and the loader."""
+    return hashlib.sha256("\n".join(doc_ids).encode("utf-8")).hexdigest()
+
+
+def _load_dense_matrix(
+    directory: Path, *, embedding_model: str, corpus_doc_ids: list[str]
+) -> tuple[object, list[str]]:
+    """Load a persisted dense matrix (embeddings.npy + doc_ids.json + manifest.json) and
+    refuse a stale/mismatched one (wrong embedding model or wrong corpus) -- fail loud."""
+    import numpy as np
+
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    doc_ids = json.loads((directory / "doc_ids.json").read_text(encoding="utf-8"))
+    if manifest.get("embedding_model") != embedding_model:
+        raise ValueError(
+            f"dense matrix embedding_model {manifest.get('embedding_model')!r} != "
+            f"requested {embedding_model!r}"
+        )
+    if manifest.get("corpus_hash") != dense_corpus_hash(doc_ids):
+        raise ValueError("dense matrix manifest corpus_hash does not match its doc_ids (corrupt)")
+    if doc_ids != corpus_doc_ids:
+        raise ValueError("dense matrix doc_ids do not match the corpus being served (stale/wrong)")
+    matrix = np.load(directory / "embeddings.npy")
+    return matrix, doc_ids
+
+
 def build_pipeline(
     corpus: dict[str, str],
     titles: dict[str, str],
@@ -109,6 +139,7 @@ def build_pipeline(
     embedding_model: str | None = None,
     reranker_model: str | None = None,
     shortlist_k: int = 50,
+    dense_matrix_path: str | Path | None = None,
 ) -> RetrievalPipeline:
     """Build a ready-to-serve pipeline over an arbitrary corpus (loads real models).
 
@@ -121,11 +152,18 @@ def build_pipeline(
         build_strategies,
     )
 
+    emb = embedding_model or DEFAULT_EMBEDDING
+    precomputed_dense = None
+    if dense_matrix_path is not None:
+        precomputed_dense = _load_dense_matrix(
+            Path(dense_matrix_path), embedding_model=emb, corpus_doc_ids=list(corpus.keys())
+        )
     strategies = build_strategies(
         corpus,
-        embedding_model=embedding_model or DEFAULT_EMBEDDING,
+        embedding_model=emb,
         reranker_model=reranker_model or DEFAULT_RERANKER,
         shortlist_k=shortlist_k,
+        precomputed_dense=precomputed_dense,
     )
     return _Pipeline(strategies, dict(titles))
 
@@ -158,4 +196,40 @@ def load_pipeline(
         embedding_model=embedding_model,
         reranker_model=reranker_model,
         shortlist_k=shortlist_k,
+    )
+
+
+def load_scifact_pipeline(
+    *,
+    device: str = "cpu",
+    embedding_model: str | None = None,
+    reranker_model: str | None = None,
+    shortlist_k: int = 50,
+    dense_matrix_path: str | Path | None = None,
+) -> RetrievalPipeline:
+    """Build the pipeline over BEIR SciFact -- the default public, keyless, redistributable
+    serving profile (contract Sec 0). Corpus text is identical to the eval corpus
+    (load_scifact), so served rankings match eval; title is the display-only field.
+
+    Pass dense_matrix_path to a directory of (embeddings.npy + doc_ids.json + manifest.json)
+    to skip the corpus embed for a seconds-fast cold start (the query embedder still loads).
+    """
+    if device != "cpu":
+        raise ValueError(f"pipeline is CPU-only; device={device!r} not supported")
+
+    import ir_datasets
+
+    from game_retrieval_bench.eval.datasets import load_scifact
+
+    corpus, _, _ = load_scifact()  # {doc_id: "title. text"} -- same text the eval indexes
+    # Clean display titles straight from the dataset (corpus text stays authoritative).
+    dataset = ir_datasets.load("beir/scifact/test")
+    titles = {doc.doc_id: (doc.title or "") for doc in dataset.docs_iter()}
+    return build_pipeline(
+        corpus,
+        titles,
+        embedding_model=embedding_model,
+        reranker_model=reranker_model,
+        shortlist_k=shortlist_k,
+        dense_matrix_path=dense_matrix_path,
     )

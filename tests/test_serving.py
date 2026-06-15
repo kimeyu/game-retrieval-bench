@@ -1,5 +1,7 @@
+import json
 from dataclasses import FrozenInstanceError
 
+import numpy as np
 import pytest
 
 from game_retrieval_bench.retrieval.types import ScoredDoc
@@ -8,7 +10,9 @@ from game_retrieval_bench.serving import (
     RetrievalPipeline,
     SearchResponse,
     SearchResult,
+    _load_dense_matrix,
     _Pipeline,
+    dense_corpus_hash,
 )
 
 
@@ -97,3 +101,45 @@ def test_search_result_and_response_are_frozen():
     r = SearchResult("1", 1.0, 1, "Alpha")
     with pytest.raises(FrozenInstanceError):
         r.score = 2.0  # type: ignore[misc]
+
+
+def _write_matrix_dir(path, doc_ids, *, model="m1", corpus_hash=None, dim=3):
+    matrix = np.zeros((len(doc_ids), dim), dtype=np.float32)
+    np.save(path / "embeddings.npy", matrix)
+    (path / "doc_ids.json").write_text(json.dumps(doc_ids), encoding="utf-8")
+    manifest = {
+        "embedding_model": model,
+        "corpus_hash": corpus_hash if corpus_hash is not None else dense_corpus_hash(doc_ids),
+        "doc_count": len(doc_ids),
+        "dim": dim,
+    }
+    (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_load_dense_matrix_roundtrips_when_consistent(tmp_path):
+    doc_ids = ["a", "b", "c"]
+    _write_matrix_dir(tmp_path, doc_ids, model="m1")
+    matrix, loaded_ids = _load_dense_matrix(tmp_path, embedding_model="m1", corpus_doc_ids=doc_ids)
+    assert loaded_ids == doc_ids
+    assert matrix.shape == (3, 3)
+
+
+def test_load_dense_matrix_rejects_wrong_model(tmp_path):
+    doc_ids = ["a", "b"]
+    _write_matrix_dir(tmp_path, doc_ids, model="m1")
+    with pytest.raises(ValueError, match="embedding_model"):
+        _load_dense_matrix(tmp_path, embedding_model="m2", corpus_doc_ids=doc_ids)
+
+
+def test_load_dense_matrix_rejects_wrong_corpus(tmp_path):
+    doc_ids = ["a", "b"]
+    _write_matrix_dir(tmp_path, doc_ids, model="m1")
+    with pytest.raises(ValueError, match="stale/wrong"):
+        _load_dense_matrix(tmp_path, embedding_model="m1", corpus_doc_ids=["a", "b", "c"])
+
+
+def test_load_dense_matrix_rejects_corrupt_manifest_hash(tmp_path):
+    doc_ids = ["a", "b"]
+    _write_matrix_dir(tmp_path, doc_ids, model="m1", corpus_hash="deadbeef")
+    with pytest.raises(ValueError, match="corpus_hash"):
+        _load_dense_matrix(tmp_path, embedding_model="m1", corpus_doc_ids=doc_ids)

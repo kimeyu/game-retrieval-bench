@@ -236,18 +236,25 @@ honored this contract.
 The serving project can start immediately against the stub. These tasks must land on the
 benchmark side before the stub is swapped for the real load_pipeline:
 
-1. game_retrieval_bench/serving.py: the Protocol, dataclasses, load_pipeline (in-process
-   build), and the adapter mapping ScoredDoc -> SearchResult (title join, 1-based rank,
-   public<->internal strategy names, pre_rerank_results population). [STARTED -- this
-   module is stubbed with working types + a coarse-timing impl.]
-2. search_timed() per-stage instrumentation on the leaf retrievers and TwoStagePipeline,
-   emitting the Sec 6 key schema; wire it through serving.py. (Replaces the interim
-   single "search" timing.)
-3. SciFact serving profile: a corpus-load path that feeds SciFact docs + titles through
-   build_pipeline, plus the run manifest.
-4. Concurrency smoke test + the torch-thread pin guidance (Sec 4).
-5. OPTIONAL: dense-embedding persistence accelerator (Sec 4) -- but see the carve-out in
-   the trim note below; one narrow slice of it is NOT optional.
+1. [DONE] game_retrieval_bench/serving.py: the Protocol, dataclasses, load_pipeline
+   (in-process build), and the adapter mapping ScoredDoc -> SearchResult (title join,
+   1-based rank, public<->internal strategy names, pre_rerank_results population). Timing
+   is still coarse -- the per-stage breakdown is task 2.
+2. [PENDING] search_timed() per-stage instrumentation on the leaf retrievers and
+   TwoStagePipeline, emitting the Sec 6 key schema; wire it through serving.py. (Replaces
+   the interim single "search" timing.) This is the serving project's headline
+   differentiator -- it must land before the bottleneck-attribution writeup claims REAL
+   (not stub) findings.
+3. [DONE] SciFact serving profile: load_scifact_pipeline() in serving.py reuses load_scifact
+   for the corpus (text identical to eval) + clean titles from ir_datasets; the dense-matrix
+   manifest (model + corpus_hash + doc_count) is the version pin.
+4. [PENDING] Concurrency smoke test + the torch-thread pin guidance (Sec 4).
+5. [SciFact slice DONE; general accelerator OPTIONAL/PENDING] dense-embedding persistence
+   (Sec 4): DenseRetriever takes an optional precomputed (matrix, doc_ids); build_strategies
+   threads precomputed_dense; build_pipeline takes dense_matrix_path and fail-loud-validates
+   the manifest; scripts/build_scifact_matrix.py generates embeddings.npy + doc_ids.json +
+   manifest.json. The SciFact-image slice (carve-out below) is DONE; a general RAWG-side
+   persistence layer remains optional.
 
 If the deadline tightens, trim in this order: drop the GENERAL persistence layer (task 5),
 then 4's automation (keep the manual check). EXCEPTION -- keep the narrow slice that
