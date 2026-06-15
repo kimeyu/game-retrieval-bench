@@ -27,6 +27,9 @@ class FakeRetriever:
         self.calls.append((query, k))
         return self.docs[:k]
 
+    def search_timed(self, query: str, k: int) -> tuple[list[ScoredDoc], dict[str, float]]:
+        return self.search(query, k), {"fake": 0.5}
+
 
 def _pipeline() -> _Pipeline:
     docs = [ScoredDoc("1", 9.0), ScoredDoc("2", 8.0), ScoredDoc("3", 7.0)]
@@ -50,7 +53,7 @@ def test_search_wraps_results_with_rank_and_title():
     assert resp.strategy_used == "bm25"
     assert resp.degraded is False
     assert resp.pre_rerank_results is None
-    assert resp.stage_timings_ms  # non-empty (coarse interim timing)
+    assert resp.stage_timings_ms == {"fake": 0.5}  # passed through from search_timed
 
 
 def test_hybrid_maps_to_internal_fused():

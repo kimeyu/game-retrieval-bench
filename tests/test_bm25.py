@@ -27,3 +27,11 @@ def test_bm25_k_larger_than_corpus():
     corpus = {"a": "alpha beta", "b": "gamma delta"}
     results = BM25Retriever(corpus).search("alpha", k=10)
     assert len(results) <= 2
+
+
+def test_bm25_search_timed_reports_single_stage_and_matches_search():
+    corpus = {"d1": "the cat sat on the mat", "d2": "dogs run in the park"}
+    retriever = BM25Retriever(corpus)
+    results, timings = retriever.search_timed("cat mat", k=2)
+    assert set(timings) == {"bm25"} and timings["bm25"] >= 0.0
+    assert [d.doc_id for d in results] == [d.doc_id for d in retriever.search("cat mat", k=2)]

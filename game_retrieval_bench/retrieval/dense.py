@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from time import perf_counter
+
 import numpy as np
 
 from game_retrieval_bench.retrieval.device import assert_cpu, cpu_device
@@ -67,3 +69,23 @@ class DenseRetriever:
             key=lambda i: (-float(sims[i]), self.doc_ids[i]),
         )[:k_eff]
         return [ScoredDoc(self.doc_ids[i], float(sims[i])) for i in order]
+
+    def search_timed(self, query: str, k: int) -> tuple[list[ScoredDoc], dict[str, float]]:
+        """Same ranking as search(), split into {"dense_embed": ms, "dense_search": ms} --
+        the query-encode vs the vector scan (contract Sec 6 bottleneck attribution)."""
+        if not self.doc_ids:
+            return [], {"dense_embed": 0.0, "dense_search": 0.0}
+        t0 = perf_counter()
+        query_vec = _l2_normalize(np.asarray(self._embedder.encode([query]), dtype=np.float32))[0]
+        t1 = perf_counter()
+        sims = self._matrix @ query_vec
+        k_eff = min(k, len(self.doc_ids))
+        order = sorted(
+            range(len(self.doc_ids)),
+            key=lambda i: (-float(sims[i]), self.doc_ids[i]),
+        )[:k_eff]
+        results = [ScoredDoc(self.doc_ids[i], float(sims[i])) for i in order]
+        return results, {
+            "dense_embed": (t1 - t0) * 1000.0,
+            "dense_search": (perf_counter() - t1) * 1000.0,
+        }

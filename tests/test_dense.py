@@ -54,3 +54,12 @@ def test_precomputed_matrix_doc_id_mismatch_raises():
     matrix = np.zeros((2, 3), dtype=np.float32)
     with pytest.raises(ValueError, match="do not match corpus order"):
         DenseRetriever(corpus, FakeEmbedder(), precomputed=(matrix, ["g2", "g1"]))
+
+
+def test_dense_search_timed_splits_embed_and_search():
+    corpus = {"g1": "space combat", "g2": "fantasy quest"}
+    retriever = DenseRetriever(corpus, FakeEmbedder())
+    results, timings = retriever.search_timed("fantasy", k=2)
+    assert set(timings) == {"dense_embed", "dense_search"}
+    assert all(v >= 0.0 for v in timings.values())
+    assert [d.doc_id for d in results] == [d.doc_id for d in retriever.search("fantasy", k=2)]

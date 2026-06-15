@@ -6,10 +6,9 @@ cheap -- the heavy deps (models, corpus loader) are imported lazily inside build
 / load_pipeline, so `from game_retrieval_bench.serving import SearchResponse` does not
 drag in torch or bm25s.
 
-Status: stub-with-working-types. The adapter logic (strategy dispatch, ScoredDoc ->
-SearchResult mapping, title join, pre_rerank population) is real and tested with fakes.
-Per-stage timings are a coarse interim measurement -- see the TODO in _Pipeline.search and
-interface-contract.md Appendix A task 2.
+The adapter (strategy dispatch, ScoredDoc -> SearchResult mapping, title join, pre_rerank
+population) is real and tested. Per-stage timings come from each retriever's search_timed()
+and follow the contract Sec 6 key schema (bm25 / dense_embed / dense_search / fuse / rerank).
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from time import perf_counter
 from typing import Protocol, runtime_checkable
 
 # Public strategy enum (contract Sec 5). The benchmark's offline eval names the last two
@@ -80,25 +78,19 @@ class _Pipeline:
             raise ValueError(f"k must be >= 1, got {k}")
         retriever = self._strategies[_INTERNAL[strategy]]
 
-        start = perf_counter()
-        scored = retriever.search(query, k)
-        total_ms = (perf_counter() - start) * 1000.0
+        scored, timings = retriever.search_timed(query, k)
         results = self._to_results(scored)
 
         pre_rerank: list[SearchResult] | None = None
         if strategy == "hybrid_rerank":
-            # The fused shortlist is the pre-rerank ranking (contract Sec 7). Recomputed
-            # here via the no-rerank pipeline; this becomes free once TwoStagePipeline
-            # exposes its internal shortlist (Appendix A task 2).
+            # The fused shortlist is the pre-rerank ranking (contract Sec 7), recomputed via
+            # the no-rerank pipeline; informational in v1.
             pre_rerank = self._to_results(self._strategies["fused"].search(query, k))
 
-        # TODO(stage-timings): replace this single coarse measurement with per-stage
-        # instrumentation emitting the contract Sec 6 key schema (search_timed()).
-        timings = {"search": round(total_ms, 3)}
         return SearchResponse(
             results=results,
             strategy_used=strategy,
-            stage_timings_ms=timings,
+            stage_timings_ms={key: round(ms, 3) for key, ms in timings.items()},
             degraded=False,
             pre_rerank_results=pre_rerank,
         )

@@ -240,11 +240,11 @@ benchmark side before the stub is swapped for the real load_pipeline:
    (in-process build), and the adapter mapping ScoredDoc -> SearchResult (title join,
    1-based rank, public<->internal strategy names, pre_rerank_results population). Timing
    is still coarse -- the per-stage breakdown is task 2.
-2. [PENDING] search_timed() per-stage instrumentation on the leaf retrievers and
-   TwoStagePipeline, emitting the Sec 6 key schema; wire it through serving.py. (Replaces
-   the interim single "search" timing.) This is the serving project's headline
-   differentiator -- it must land before the bottleneck-attribution writeup claims REAL
-   (not stub) findings.
+2. [DONE] search_timed() per-stage instrumentation on the leaf retrievers and
+   TwoStagePipeline, emitting the Sec 6 key schema; wired through serving.py (the coarse
+   "search" placeholder is gone). search() left untouched, so eval numbers do not move.
+   The serving project's bottleneck-attribution deliverable can now use REAL per-stage
+   timings, not stub-only.
 3. [DONE] SciFact serving profile: load_scifact_pipeline() in serving.py reuses load_scifact
    for the corpus (text identical to eval) + clean titles from ir_datasets; the dense-matrix
    manifest (model + corpus_hash + doc_count) is the version pin.

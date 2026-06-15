@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from time import perf_counter
+
 import bm25s
 
 from game_retrieval_bench.retrieval.types import ScoredDoc
@@ -23,3 +25,9 @@ class BM25Retriever:
             ScoredDoc(self.doc_ids[int(idx)], float(score))
             for idx, score in zip(results[0], scores[0], strict=True)
         ]
+
+    def search_timed(self, query: str, k: int) -> tuple[list[ScoredDoc], dict[str, float]]:
+        """Same as search(), plus a {"bm25": ms} per-stage timing (contract Sec 6)."""
+        start = perf_counter()
+        results = self.search(query, k)
+        return results, {"bm25": (perf_counter() - start) * 1000.0}
