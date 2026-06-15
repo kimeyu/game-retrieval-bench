@@ -9,6 +9,13 @@ drag in torch or bm25s.
 The adapter (strategy dispatch, ScoredDoc -> SearchResult mapping, title join, pre_rerank
 population) is real and tested. Per-stage timings come from each retriever's search_timed()
 and follow the contract Sec 6 key schema (bm25 / dense_embed / dense_search / fuse / rerank).
+
+Concurrency: a single pipeline instance is reused across requests and is safe to call from a
+bounded thread pool -- search()/search_timed() are reentrant (no shared mutable state; the
+numpy/bm25s paths are read-only and the torch forward is GIL-safe). The SERVING side must set
+torch.set_num_threads(1) at startup so request concurrency -- not torch's intra-op threads --
+controls parallelism; otherwise N workers x N torch threads oversubscribes the CPU and the
+saturation curve measures thread contention rather than the pipeline (contract Sec 4).
 """
 
 from __future__ import annotations

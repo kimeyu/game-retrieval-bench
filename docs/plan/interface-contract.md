@@ -248,7 +248,8 @@ benchmark side before the stub is swapped for the real load_pipeline:
 3. [DONE] SciFact serving profile: load_scifact_pipeline() in serving.py reuses load_scifact
    for the corpus (text identical to eval) + clean titles from ir_datasets; the dense-matrix
    manifest (model + corpus_hash + doc_count) is the version pin.
-4. [PENDING] Concurrency smoke test + the torch-thread pin guidance (Sec 4).
+4. [DONE] Concurrency smoke test (test_serving_concurrency.py: concurrent search == serial)
+   + the torch-thread pin guidance recorded in the serving.py docstring (Sec 4).
 5. [SciFact slice DONE; general accelerator OPTIONAL/PENDING] dense-embedding persistence
    (Sec 4): DenseRetriever takes an optional precomputed (matrix, doc_ids); build_strategies
    threads precomputed_dense; build_pipeline takes dense_matrix_path and fail-loud-validates
