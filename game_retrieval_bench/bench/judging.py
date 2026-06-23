@@ -2,12 +2,23 @@ from __future__ import annotations
 
 import json
 import random
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from game_retrieval_bench.bench.queryset import Query
 
 _RUBRIC = "Rubric: 0 = not relevant, 1 = partially relevant, 2 = highly relevant"
+
+
+def _force_utf8_stdout(stream=None) -> None:
+    """Make stdout UTF-8 with replacement so printing the rendered docs -- which carry
+    RAWG's non-ASCII text (emoji, accents, CJK) -- cannot crash the judging session on a
+    legacy console (e.g. Windows cp1252). No-op if the stream cannot be reconfigured."""
+    stream = sys.stdout if stream is None else stream
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(encoding="utf-8", errors="replace")
 
 
 def _prompt_grade(input_fn: Callable[[str], str], output_fn: Callable[[str], None]) -> int:
@@ -100,6 +111,8 @@ def recheck(
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
+
+    _force_utf8_stdout()  # judging prints non-ASCII doc text; do not let the console crash it
 
     from game_retrieval_bench.bench.corpus import load_game_records, render_corpus
     from game_retrieval_bench.bench.queryset import load_queryset

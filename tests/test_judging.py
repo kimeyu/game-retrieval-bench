@@ -1,8 +1,32 @@
+import io
 import json
 import random
 
-from game_retrieval_bench.bench.judging import judge_query, recheck, run_judging
+from game_retrieval_bench.bench.judging import (
+    _force_utf8_stdout,
+    judge_query,
+    recheck,
+    run_judging,
+)
 from game_retrieval_bench.bench.queryset import Query
+
+
+def test_force_utf8_stdout_lets_a_cp1252_stream_print_emoji():
+    # a real TextIOWrapper opened as cp1252 (mirrors a legacy Windows console) cannot encode
+    # an emoji; after hardening it must accept the corpus' non-ASCII text without raising.
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252")
+    _force_utf8_stdout(stream)
+    stream.write("water \U0001f4a6 tag")  # would raise on cp1252
+    stream.flush()
+    assert "water" in raw.getvalue().decode("utf-8")
+
+
+def test_force_utf8_stdout_is_noop_without_reconfigure():
+    class Bare:
+        pass
+
+    _force_utf8_stdout(Bare())  # must not raise when the stream can't be reconfigured
 
 
 def test_judge_query_collects_a_grade_per_candidate():
