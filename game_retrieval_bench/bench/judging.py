@@ -41,11 +41,16 @@ def judge_query(
     full rendered indexed doc -- and collect a 0/1/2 grade per candidate."""
     shuffled = list(candidate_ids)
     rng.shuffle(shuffled)
+    output_fn("")
+    output_fn("")
     output_fn(f"=== QUERY [{query.bucket}]: {query.text} ===")
     output_fn(_RUBRIC)
     grades: dict[str, int] = {}
     for position, game_id in enumerate(shuffled, start=1):
-        output_fn(f"--- candidate {position}/{len(shuffled)} ---")
+        # Restate the query with every candidate (the exact phrasing matters when judging),
+        # with a blank line between candidates for readability.
+        output_fn("")
+        output_fn(f"--- candidate {position}/{len(shuffled)} | QUERY: {query.text} ---")
         output_fn(corpus[game_id])
         grades[game_id] = _prompt_grade(input_fn, output_fn)
     return grades
