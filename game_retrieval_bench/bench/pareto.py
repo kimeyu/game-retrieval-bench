@@ -47,7 +47,10 @@ def plot_pareto(points: list[dict], frontier: list[dict], path) -> None:
         on_frontier = point["name"] in frontier_names
         ax.scatter(point["cost"], point["quality"], marker=("o" if on_frontier else "x"))
         ax.annotate(point["name"], (point["cost"], point["quality"]))
-    ax.set_xlabel("cost (p95 query latency, s)")
+    # Costs span orders of magnitude (sub-ms lexical lookup to multi-second rerank), so a
+    # log axis keeps the cheap strategies from collapsing into one point at the left edge.
+    ax.set_xscale("log")
+    ax.set_xlabel("cost (p95 query latency, s; log scale)")
     ax.set_ylabel("quality (nDCG@10)")
     ax.set_title("Quality vs cost (Pareto frontier marked)")
     out = Path(path)
