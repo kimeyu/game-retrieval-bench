@@ -7,6 +7,7 @@ from game_retrieval_bench.bench.judging import (
     judge_query,
     recheck,
     run_judging,
+    summarize_recheck,
 )
 from game_retrieval_bench.bench.queryset import Query
 
@@ -80,12 +81,26 @@ def test_run_judging_is_resumable(tmp_path):
     assert all(r["grade"] == 1 for r in rows)
 
 
-def test_recheck_counts_agreement():
+def test_recheck_returns_per_pair_original_and_new():
     qs = [Query("q1", "exact_term", "x", "single_target")]
     corpus = {"g1": "a", "g2": "b", "g3": "c"}
     rows = [{"query_id": "q1", "game_id": "g1", "grade": 2},
             {"query_id": "q1", "game_id": "g2", "grade": 0},
             {"query_id": "q1", "game_id": "g3", "grade": 1}]
     truth = {"a": 2, "b": 0, "c": 1}
-    assert recheck(rows, qs, corpus, 3, 0, lambda q, doc: truth[doc]) == (3, 3)
-    assert recheck(rows, qs, corpus, 3, 0, lambda q, doc: 1) == (1, 3)  # only g3 was a 1
+    same = recheck(rows, qs, corpus, 3, 0, lambda q, doc: truth[doc])
+    assert len(same) == 3 and all(r["original"] == r["new"] for r in same)
+    all_ones = recheck(rows, qs, corpus, 3, 0, lambda q, doc: 1)
+    assert all(r["new"] == 1 for r in all_ones)
+    assert sum(1 for r in all_ones if r["original"] == r["new"]) == 1  # only g3 was a 1
+
+
+def test_summarize_recheck_classifies_adjacent_vs_swing():
+    results = [
+        {"query_id": "q", "game_id": "a", "original": 2, "new": 2},  # agree
+        {"query_id": "q", "game_id": "b", "original": 1, "new": 2},  # adjacent (1-step)
+        {"query_id": "q", "game_id": "c", "original": 0, "new": 2},  # two-grade swing
+    ]
+    s = summarize_recheck(results)
+    assert (s["agree"], s["total"], s["adjacent"]) == (1, 3, 1)
+    assert len(s["swings"]) == 1 and s["swings"][0]["game_id"] == "c"

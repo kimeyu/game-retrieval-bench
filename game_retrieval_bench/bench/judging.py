@@ -101,17 +101,33 @@ def recheck(
     sample_size: int,
     seed: int,
     re_grade: Callable[[Query, str], int],
-) -> tuple[int, int]:
-    """Self-consistency proxy: re-grade a random sample BLIND to the original grade and
-    return (agreements, sample_size). re_grade(query, doc_text) -> 0/1/2."""
+) -> list[dict]:
+    """Self-consistency proxy: re-grade a random sample BLIND to the original grade.
+    Returns one dict per sampled pair -- {query_id, game_id, original, new} -- so the
+    caller can measure not just agreement but the SHAPE of disagreement (see
+    summarize_recheck). re_grade(query, doc_text) -> 0/1/2."""
     by_id = {q.query_id: q for q in queryset}
     rng = random.Random(seed)
     sample = rng.sample(rows, min(sample_size, len(rows)))
-    agree = sum(
-        1 for row in sample
-        if re_grade(by_id[row["query_id"]], corpus[row["game_id"]]) == row["grade"]
-    )
-    return agree, len(sample)
+    return [
+        {
+            "query_id": row["query_id"],
+            "game_id": row["game_id"],
+            "original": row["grade"],
+            "new": re_grade(by_id[row["query_id"]], corpus[row["game_id"]]),
+        }
+        for row in sample
+    ]
+
+
+def summarize_recheck(results: list[dict]) -> dict:
+    """Agreement plus the shape of disagreement. adjacent = 1-grade flips (the fuzzy
+    1-vs-2 / 1-vs-0 boundary, expected); swings = 2-grade flips (0<->2, the real
+    inconsistencies worth reviewing) -- returned in full so the caller can list them."""
+    agree = sum(1 for r in results if r["original"] == r["new"])
+    adjacent = sum(1 for r in results if abs(r["original"] - r["new"]) == 1)
+    swings = [r for r in results if abs(r["original"] - r["new"]) == 2]
+    return {"agree": agree, "total": len(results), "adjacent": adjacent, "swings": swings}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -129,12 +145,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
 
-    corpus = render_corpus(load_game_records())
+    records = load_game_records()
+    corpus = render_corpus(records)
     queryset = load_queryset(DATA_DIR / "queries.json")
     qrels_path = DATA_DIR / "qrels.json"
 
     if args.recheck:
         rows = _load_rows(qrels_path)
+        titles = {doc_id: rec.title for doc_id, rec in records.items()}
+        by_id = {q.query_id: q for q in queryset}
 
         def cli_regrade(query: Query, doc: str) -> int:
             print(f"=== RE-GRADE [{query.bucket}]: {query.text} ===")
@@ -142,8 +161,28 @@ def main(argv: list[str] | None = None) -> int:
             print(doc)
             return _prompt_grade(input, print)
 
-        agree, total = recheck(rows, queryset, corpus, args.sample, args.seed, cli_regrade)
-        print(f"self-consistency: agreed with original on {agree}/{total}")
+        results = recheck(rows, queryset, corpus, args.sample, args.seed, cli_regrade)
+        summary = summarize_recheck(results)
+        print(f"\nself-consistency: agreed with original on {summary['agree']}/{summary['total']}")
+        print(
+            f"  disagreements: {summary['adjacent']} adjacent (1-step), "
+            f"{len(summary['swings'])} two-grade swing(s) (0<->2)"
+        )
+        for r in summary["swings"]:
+            q = by_id[r["query_id"]]
+            title = titles.get(r["game_id"], r["game_id"])
+            print(f"    swing [{r['query_id']}] {r['original']} -> {r['new']}  {title}  | {q.text}")
+        artifact = {
+            "agree": summary["agree"],
+            "total": summary["total"],
+            "adjacent": summary["adjacent"],
+            "swings": len(summary["swings"]),
+            "sample": results,
+        }
+        (DATA_DIR / "recheck.json").write_text(
+            json.dumps(artifact, ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"wrote {DATA_DIR / 'recheck.json'}")
     else:
         pools = json.loads((DATA_DIR / "pools.json").read_text(encoding="utf-8"))
         run_judging(queryset, pools, corpus, qrels_path, seed=args.seed)
