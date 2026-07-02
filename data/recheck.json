@@ -1,0 +1,248 @@
+{
+  "agree": 34,
+  "total": 40,
+  "adjacent": 6,
+  "swings": 0,
+  "sample": [
+    {
+      "query_id": "conceptual-7",
+      "game_id": "1140",
+      "original": 1,
+      "new": 2
+    },
+    {
+      "query_id": "paraphrase-13",
+      "game_id": "11352",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-4",
+      "game_id": "20959",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-4",
+      "game_id": "53227",
+      "original": 2,
+      "new": 2
+    },
+    {
+      "query_id": "paraphrase-20",
+      "game_id": "30748",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-18",
+      "game_id": "17254",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-12",
+      "game_id": "10533",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "conceptual-26",
+      "game_id": "16359",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "paraphrase-17",
+      "game_id": "284700",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-5",
+      "game_id": "1320",
+      "original": 2,
+      "new": 2
+    },
+    {
+      "query_id": "conceptual-17",
+      "game_id": "816324",
+      "original": 0,
+      "new": 1
+    },
+    {
+      "query_id": "conceptual-1",
+      "game_id": "257180",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-20",
+      "game_id": "22123",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-15",
+      "game_id": "409575",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-4",
+      "game_id": "4003",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-15",
+      "game_id": "19394",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-10",
+      "game_id": "4364",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-20",
+      "game_id": "485203",
+      "original": 0,
+      "new": 1
+    },
+    {
+      "query_id": "paraphrase-4",
+      "game_id": "53506",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "conceptual-12",
+      "game_id": "479694",
+      "original": 1,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-18",
+      "game_id": "367058",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-15",
+      "game_id": "38663",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-26",
+      "game_id": "19596",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "exact-10",
+      "game_id": "315987",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-8",
+      "game_id": "383587",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-21",
+      "game_id": "58005",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "paraphrase-17",
+      "game_id": "25955",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-14",
+      "game_id": "25663",
+      "original": 2,
+      "new": 2
+    },
+    {
+      "query_id": "exact-11",
+      "game_id": "25663",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "conceptual-5",
+      "game_id": "906",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-14",
+      "game_id": "5611",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "paraphrase-8",
+      "game_id": "16677",
+      "original": 0,
+      "new": 1
+    },
+    {
+      "query_id": "conceptual-19",
+      "game_id": "19304",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-1",
+      "game_id": "952",
+      "original": 2,
+      "new": 1
+    },
+    {
+      "query_id": "conceptual-14",
+      "game_id": "14188",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-17",
+      "game_id": "18264",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "paraphrase-15",
+      "game_id": "18803",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "conceptual-22",
+      "game_id": "10001",
+      "original": 1,
+      "new": 1
+    },
+    {
+      "query_id": "paraphrase-5",
+      "game_id": "49",
+      "original": 0,
+      "new": 0
+    },
+    {
+      "query_id": "exact-7",
+      "game_id": "18642",
+      "original": 0,
+      "new": 0
+    }
+  ]
+}
