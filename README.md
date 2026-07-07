@@ -5,12 +5,14 @@ strategy good enough, and when is the expensive one worth it?** It compares four
 strategies -- BM25 (lexical), dense embeddings, RRF hybrid, and cross-encoder reranking --
 on a custom video-game corpus, and reports quality per query type against measured cost.
 
+> **Part of a three-project portfolio on cost-aware AI engineering:** [recipe-extract-skill](https://github.com/kimeyu/recipe-extract-skill) → **game-retrieval-bench** → [retrieval-cost-bench](https://github.com/kimeyu/retrieval-cost-bench)
+
 The contribution is the *evaluation*, not the retriever code (thousands of those exist): a
 bucketed query set authored intent-first, blind graded relevance judgments with a published
 rubric and a self-consistency check, per-query-type results, and a quality-vs-cost Pareto
 analysis. Everything runs on commodity CPU -- no GPU, no paid API.
 
-Second project in a portfolio on cost-aware AI engineering (project 1 used a deterministic
+Second project in a portfolio on cost-aware AI engineering ([project 1](https://github.com/kimeyu/recipe-extract-skill) used a deterministic
 parser before reaching for an LLM; this one uses lexical retrieval before dense, and
 measures when each wins).
 
@@ -170,7 +172,7 @@ Released under the MIT License.
 - **Latency is hardware-specific.** The relative ordering and the reranker cost cliff are
   portable; the absolute milliseconds are not.
 - **Not a service, not tuned.** No fine-tuning, no ANN index tuning, text fields only,
-  CPU-only by design. Serving-time behavior under load is a separate companion project.
+  CPU-only by design. Serving-time behavior under load is [a separate companion project](https://github.com/kimeyu/retrieval-cost-bench).
 
 ## Layout
 
